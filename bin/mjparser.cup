@@ -1,0 +1,301 @@
+package rs.ac.bg.etf.pp1;
+
+import java_cup.runtime.*;
+import org.apache.log4j.*;
+import rs.ac.bg.etf.pp1.ast.*;
+
+parser code {:
+	
+	boolean errorDetected;
+	
+	Logger log = Logger.getLogger(getClass());
+	
+	public void report_fatal_error(String message, Object info) throws java.lang.Exception {
+		done_parsing();
+		report_error(message, info);
+	}
+	
+	public void syntax_error(Symbol cur_token) {
+		report_error("\nSintaksna greska", cur_token);
+	}
+	
+	public void unrecovered_syntax_error(Symbol cur_token) throws java.lang.Exception {
+		report_fatal_error("Fatalna greska, parsiranje se ne moze nastaviti", cur_token);
+	}
+	
+	public void report_error(String message, Object info) {
+		errorDetected = true;
+		StringBuilder msg = new StringBuilder(message);
+		if (info instanceof Symbol) {
+			msg.append(" na liniji ").append(((Symbol)info).left);
+		}
+		log.error(msg.toString());
+	}
+
+:}
+
+init with {:
+	errorDetected = false;
+:}
+
+scan with {:
+	Symbol s = this.getScanner().next_token();
+	if (s != null && s.value != null)
+		log.info(s.toString() + " " + s.value.toString());
+	return s;
+:}
+
+
+terminal PROG, BREAK, ENUM, ELSE, CONST, IF, NEW, PRINT, READ, RETURN, VOID, CONTINUE, FOR, LENGTH, SWITCH, CASE;
+terminal PLUS, MINUS, MUL, DIV, MOD, EQEQ, NOT, BIGGER, BEQ, LESS, LEQ, AND, OR, EQ, INC, DEC, SEMI, COLON, COMMA, DOT, OBRACKETS, CBRACKETS, OBRACES, CBRACES, OPARENTHESES, CPARENTHESES, QUESTION;
+terminal Integer NUMBER, BOOL;
+terminal Character CHARACTER;
+terminal String IDENT;
+terminal TARABA;
+
+
+nonterminal Program, ProgName;
+nonterminal ConVarEnumDeclList, MethodDeclList;
+nonterminal ConDeclList, VarDeclList, EnumDeclList;
+nonterminal ConDecl, ConDeclListMore;
+nonterminal Constant;
+nonterminal VarDecl, VarDeclListMore;
+nonterminal EnumDecl, EnumDeclListMore, EnumName;
+nonterminal MethodDecl;
+nonterminal FormParsList, VarDeclListRet, StatementList;
+nonterminal FormPar, FormParsListMore;
+nonterminal Statement;
+nonterminal DesignatorStatement, ElseStmt, CaseStmt, ForBody;
+nonterminal ActParsList;
+nonterminal ActParsMore;
+nonterminal Assignop, Relop, Addop, Mulop;
+nonterminal Unary;
+nonterminal DesignatorArrayStart;
+
+nonterminal TernaryCondEnd;
+nonterminal TernaryThenEnd;
+
+nonterminal rs.etf.pp1.symboltable.concepts.Struct FactorChoice, UnaryExpr, Expr, OrExpr, AndExpr, RelExpr, AddExpr, MulExpr, Type;
+nonterminal rs.etf.pp1.symboltable.concepts.Obj Designator, MethodTypeAndName;
+precedence left ELSE;
+
+Program ::= (Program) PROG ProgName ConVarEnumDeclList OPARENTHESES MethodDeclList CPARENTHESES;
+ProgName ::= (ProgName) IDENT;
+
+ConVarEnumDeclList ::= (ConVarEnumDeclList_c) ConVarEnumDeclList ConDeclList
+					|
+					(ConVarEnumDeclList_v) ConVarEnumDeclList VarDeclList
+					|
+					(ConVarEnumDeclList_e) ConVarEnumDeclList EnumDeclList
+					|
+					(ConVarEnumDeclList_eps)
+					;
+ConDeclList	::= (ConDeclList) CONST Type ConDecl ConDeclListMore SEMI;
+
+Type ::= (Type) IDENT;
+
+ConDecl ::= (ConDecl) IDENT EQ Constant;
+
+ConDeclListMore ::= (ConDeclListMore_comma) COMMA ConDecl ConDeclListMore
+				|
+				(ConDeclListMore_e)
+				;
+
+Constant ::= (Constant_i) NUMBER
+			|
+			(Constant_c) CHARACTER
+			|
+			(Constant_b) BOOL
+			;
+
+VarDeclList ::= (VarDeclList_noerror) Type VarDecl VarDeclListMore SEMI
+			|
+			(VarDeclList_error) Type error:e
+			{: parser.report_error("Oporavak od greske u VDL na liniji: " + eleft, null); :}
+			SEMI
+			;
+VarDecl ::= (VarDecl_ident) IDENT
+		|
+		(VarDecl_arr) IDENT OBRACES CBRACES
+		;
+
+VarDeclListMore ::= (VarDeclListMore_arr) COMMA VarDecl VarDeclListMore
+				|
+				(VarDeclListMore_error) COMMA error:e
+				{: parser.report_error("Oporavak od greske u VDLM na liniji: " + eleft, null); :}
+				VarDeclListMore
+				|
+				(VarDeclListMore_e)
+				;
+
+EnumDeclList ::= (EnumDeclList) ENUM EnumName OPARENTHESES EnumDecl EnumDeclListMore CPARENTHESES;
+EnumName ::= (EnumName) IDENT;
+
+EnumDecl ::= (EnumDecl_val) IDENT
+			|
+			(EnumDecl_assign) IDENT EQ NUMBER
+			;
+
+EnumDeclListMore ::= (EnumDeclListMore_more) COMMA EnumDecl EnumDeclListMore
+					|
+					(EnumDeclListMore_e)
+					;
+
+MethodDeclList ::= (MethodDeclList_rec) MethodDecl MethodDeclList
+				|
+				(MethodDeclList_e)
+				;
+
+MethodDecl ::= (MethodDecl) MethodTypeAndName OBRACKETS FormParsList CBRACKETS VarDeclListRet OPARENTHESES StatementList CPARENTHESES;
+MethodTypeAndName ::= (MethodTypeAndName_type) Type IDENT
+					|
+					(MethodTypeAndName_void) VOID IDENT
+					;
+
+FormParsList ::= (FormParsList_val) FormPar FormParsListMore
+				|
+				(FormParsList_e)
+				;
+FormPar ::= (FormPar_val) Type IDENT
+		|
+		(FormPar_arr) Type IDENT OBRACES CBRACES
+		|
+		(FormPar_error) error:e
+		{: parser.report_error("Oporavak od greske u FP na liniji: " + eleft, null); :}
+		;
+FormParsListMore ::= (FormParsListMore_more) COMMA FormPar FormParsListMore
+					|
+					(FormParsListMore_e)
+					;
+
+VarDeclListRet ::= (VarDeclListRet_ret) VarDeclList VarDeclListRet
+				|
+				(VarDeclListRet_e)
+				;
+
+StatementList ::= (StatementList_rec) Statement StatementList
+				|
+				(StatementList_e)
+				;
+
+Statement ::= (Statement_des) DesignatorStatement SEMI
+			|
+			(Statement_returnExprSemi) RETURN Expr SEMI
+			|
+			(Statement_returnSemi) RETURN SEMI
+			|
+			(Statement_read) READ OBRACKETS Designator CBRACKETS SEMI
+			|
+			(Statement_printExprNumber) PRINT OBRACKETS Expr COMMA NUMBER CBRACKETS SEMI
+			|
+			(Statement_printExpr) PRINT OBRACKETS Expr CBRACKETS SEMI
+			|
+			(Statement_statements) OPARENTHESES StatementList CPARENTHESES
+			;
+
+
+DesignatorStatement ::= (DesignatorStatement_assign) Designator Assignop Expr
+					|
+					(DesignatorStatement_assign_TARABA) Designator Assignop TARABA Expr
+					|
+					(DesignatorStatement_error) error:e
+					{: parser.report_error("Oporavak od greske u DS na liniji: " + eleft, null); :}
+					|
+					(DesignatorStatement_actpars) Designator OBRACKETS ActParsList CBRACKETS
+					|
+					(DesignatorStatement_inc) Designator INC
+					|
+					(DesignatorStatement_dec) Designator DEC
+					;
+
+ActParsList ::= (ActParsList_list) ActParsMore
+			|
+			(ActParsList_e)
+			;
+
+ActParsMore ::= (ActParsMore_expr) Expr
+			|
+			(ActParsMore_more) Expr COMMA ActParsMore
+			;
+
+ElseStmt ::= (ElseStmt_else) ELSE Statement
+			|
+			(ElseStmt_e)
+			;
+
+Expr ::= (Expr_ternary) OrExpr QUESTION TernaryCondEnd Expr TernaryThenEnd COLON Expr
+		|
+		(Expr_cond) OrExpr
+		;
+OrExpr ::= (OrExpr_more) OrExpr OR AndExpr
+		|
+		(OrExpr_expr) AndExpr
+		;
+AndExpr ::= (AndExpr_more) AndExpr AND RelExpr
+		|
+		(AndExpr_expr) RelExpr
+		;
+RelExpr ::= (RelExpr_relop) AddExpr Relop AddExpr
+		|
+		(RelExpr_expr) AddExpr
+		;
+AddExpr ::= (AddExpr_more) AddExpr Addop MulExpr
+		|
+		(AddExpr_expr) MulExpr
+		;
+MulExpr ::= (MulExpr_more) MulExpr Mulop UnaryExpr
+		|
+		(MulExpr_expr) UnaryExpr
+		;
+UnaryExpr ::= (UnaryExpr) Unary FactorChoice;
+
+Unary ::= (Unary_m) MINUS
+		|
+		(Unary_e)
+		;
+
+FactorChoice ::= (FactorChoice_desList) Designator
+				|
+				(FactorChoice_actPars) Designator OBRACKETS ActParsList CBRACKETS
+				|
+				(FactorChoice_num) NUMBER
+				|
+				(FactorChoice_char) CHARACTER
+				|
+				(FactorChoice_bool) BOOL
+				|
+				(FactorChoice_newType) NEW Type
+				|
+				(FactorChoice_newTypeExpr) NEW Type OBRACES Expr CBRACES
+				|
+				(FactorChoice_expr) OBRACKETS Expr CBRACKETS
+				;
+
+Designator ::= (Designator_ident) IDENT
+			|
+			(Designator_dot) Designator DOT IDENT
+			|
+			(Designator_length) Designator DOT LENGTH
+			|
+			(Designator_expr) Designator DesignatorArrayStart OBRACES Expr CBRACES
+			;
+
+Assignop ::= (Assignop) EQ;
+Relop ::= (Relop_eq)     EQEQ
+		| (Relop_not)    NOT
+		| (Relop_bigger) BIGGER
+		| (Relop_beq)    BEQ
+		| (Relop_less)   LESS
+		| (Relop_leq)    LEQ
+		;
+Addop ::= (Addop_plus)  PLUS
+		| (Addop_minus) MINUS
+		;
+Mulop ::= (Mulop_mul) MUL
+		| (Mulop_div) DIV
+		| (Mulop_mod) MOD
+		;
+
+TernaryCondEnd ::= (TernaryCondEnd) ;
+TernaryThenEnd ::= (TernaryThenEnd) ;
+DesignatorArrayStart ::= (DesignatorArrayStart) ;
