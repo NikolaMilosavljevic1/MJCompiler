@@ -1,8 +1,6 @@
 # MJCompiler
 
-A compiler for the **MicroJava** programming language, developed as a project for **Compilers 1 (13E114PP1 / 13S114PP1)** at the School of Electrical Engineering, University of Belgrade.
-=======
-A compiler for the **MicroJava** programming language, developed as a project for **Program Compilers 1 ** at the School of Electrical Engineering, University of Belgrade.
+A compiler for the **MicroJava** programming language, developed as a project for *Program Compilers 1* at the School of Electrical Engineering, University of Belgrade.
 
 The project translates syntactically and semantically valid MicroJava programs into **MicroJava bytecode** (`.obj` files) that run on the **MicroJava Virtual Machine (MJVM)**.
 
