@@ -1,0 +1,8 @@
+program ErrAssignConst
+const int limit = 10;
+{
+	void main()
+	{
+		limit = 20;
+	}
+}

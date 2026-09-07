@@ -42,6 +42,8 @@
 				<arg value="MJParser"/>
 				<!--<arg value="-dump_states"/>-->
 				<arg value="-buildtree"/>
+				<arg value="-expect"/>
+				<arg value="1"/>
 				<arg value="spec/mjparser.cup"/>
 			</java>
 		</target>

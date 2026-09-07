@@ -1,0 +1,10 @@
+program ErrFindAnyRhs
+bool found;
+int x;
+{
+	void main()
+	{
+		x = 5;
+		found = x.findAny(5);
+	}
+}

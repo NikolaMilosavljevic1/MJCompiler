@@ -34,7 +34,7 @@ public class Compiler {
 		
 		Reader br = null;
 		try {
-			File sourceCode = new File("test/modifTaraba.mj");
+			File sourceCode = new File("test/test301.mj");
 			log.info("Compiling source file: " + sourceCode.getAbsolutePath());
 			
 			br = new BufferedReader(new FileReader(sourceCode));
@@ -56,7 +56,7 @@ public class Compiler {
 			if (boolObj != Tab.noObj) {
 				boolObj.setAdr(-1);
 				boolObj.setLevel(-1);
-			}
+			} 
 			List<String> meths = new ArrayList<>();
 			meths.add("chr");
 			meths.add("ord");

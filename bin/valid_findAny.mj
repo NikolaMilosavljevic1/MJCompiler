@@ -1,0 +1,20 @@
+program ValidFindAny
+const int val = 3;
+bool found;
+int arr[];
+{
+	void main()
+	{
+		arr = new int[4];
+		arr[0] = 1;
+		arr[1] = val;
+		arr[2] = 5;
+		arr[3] = 0;
+		found = arr.findAny(5);
+		print(found ? 1 : 0);
+		print(eol);
+		found = arr.findAny(9);
+		print(found ? 1 : 0);
+		print(eol);
+	}
+}

@@ -1,0 +1,19 @@
+program ValidABasic
+const int size = 3;
+int i, arr[];
+bool ok;
+{
+	void main()
+	{
+		arr = new int[size];
+		arr[0] = 10;
+		arr[1] = 20;
+		arr[2] = 30;
+		i = arr[1];
+		ok = i > 15;
+		print(ok ? i : 0);
+		print(eol);
+		print(arr.length);
+		print(eol);
+	}
+}

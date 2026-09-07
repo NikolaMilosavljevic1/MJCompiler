@@ -1,0 +1,211 @@
+MODIFIKACIJE VEZBA - NIVOI A I B
+////////////////////////////////
+HINTOVE GLEDATI SAMO UKOLIKO NE MOZETE SAMI DA SHVATITE STA SVE TREBA DA URADITE ILI ZAPNETE NEGDE!!!ONI NE POSTOJE NA ODBRANI!!!
+SVAKA MODIFIKACIJA SE MORA RESITI U 4. FAZI U CODEGENERATOR-u U RUNTIME-u, NIKAKO SE NE SME RESAVATI U 3. FAZI U SEMANTICPASS-u U COMPILE TIME-u!!!
+ESENCIJALNE mJAVA VM INSTRUKCIJE ZA MODIFIKACIJE SU arraylenght, pop, dup, dup2, dup_x1 i dup_x2!!!
+////////////////////////////////
+
+Nivo A
+////////////////////////////////
+1.
+Ukoliko se unutar print naredbe nadje promenljiva tipa niza treba ispisati sve elemente konkretnog niza. Ukoliko se koristi print za zarezom treba ispisati element niza koji se nalazi na indeksu broja desno od zareza (indeksiranje niza preko print naredbe).
+
+Gramatika:
+SingleStatement = ʺprintʺ ʺ(ʺ Expr [ʺ,ʺ numConst] ʺ)ʺ ʺ;ʺ
+SingleStatement = ʺprintʺ ʺ(ʺ Designator [ʺ,ʺ numConst] ʺ)ʺ ʺ;ʺ //laksa varijanta, razmislite koja je razlika izmedju dve ponudjene varijante
+
+Primer:
+int arr[];
+print(arr);
+print(arr, 4);
+
+Test:
+	program Test
+	int arr[];
+	{
+		void main() {
+			arr = new int[3];
+			arr[0] = 2;
+			arr[1] = 4;
+			arr[2] = 6;
+			print(arr); //246
+			print(eol)
+			print(arr, 1) //4
+		}
+	}
+
+Hints: (?)
+Leksicka analiza: /
+Sintaksna analiza: Ukoliko se koristi druga varijanta smene da se doda u gramatiku kao dodatna print naredba.
+Semanticka analiza: Dozvoliti da tip expression-a u print naredbi bude slozenog tipa ondnosno niz, tj. da mu kind polje strukturnog cvora bude Struct.Array; Proveriti da li je elemtype polje prostog tipa int, char ili bool. Ono sto je bitno jeste imati objekat konkretnog niza u tom Expr cvoru. Sto znaci da se gramatika mora promeniti tj svi neterminali od Factor do Expr moraju biti tipa Obj umesto Struct. Ili koristiti jednostavniju varijantu gde se odma pada na Designator koji je vec Obj i ima objektni cvor niza okacen u sebi.
+Generisanje koda: U trenutku obilaska print smene na steku se vec nalazi adresa niza jer je cvor expression vec obidjen. Neophodno je postaviti na stek i vrednost koja ce predstavljati indeks niza neophodan za ispis svakog elementa. Proci kroz ceo niz i ispisati svaki element sve dok indeks ne dostigne duzinu niza. Ukoliko se radi o print instrukciji sa zarezom direktno ispisati taj element tako sto se doda NumConst na stek koji je indeks. Ukoliko se koristi jednostavnija varijanta u trenutku obilaska nove print smene adresa niza se nece nalaziti na steku jer taj Designator nije prosao kroz Factor Designator koji bi ga stavio na stek, to se mora manuelno uraditi.
+
+////////////////////////////////
+2.
+Moguce je iskoristiti simbol "#" ispred promenljive niza, pri cemu operacija # kao povratnu vrednost vraca maksimalnu vrednost od svih elemenata konkretnog niza.
+
+Gramatika: 
+"#" Designator
+
+Primer:
+int a, arr[];
+a = # arr;
+
+Test:
+	program Test
+	int a, arr[];
+	{
+		void main() {
+			arr = new int[5];
+			arr[0] = 0;
+			arr[1] = 3;
+			arr[2] = -1;
+			arr[3] = -3;
+			arr[4] = 3;
+			a = #arr;
+			print(a); //3
+		}
+	}
+
+Hints: (?)
+Leksicka analiza: Ubaciti symbol # u mjlexer.lex(.flex) fajl sa regexom "#" i dati mu novi identifikator npr. sym.HASH .
+Sintaksna analiza: Smenu *HASH DESIGNATOR* ubaciti kao novi moguci faktor na dnu stabla ili terminal HASH (#) ubaciti kao novu mogucu smenu unarnog operatora ispred neterminala faktor
+Semanticka analiza: Proveriti da li je designator nizovska promenljiva, tj. da li strukturni cvor njegovog objektnog cvora ima kind polje Struct.Array . Takodje proveriti da li su tipovi elemenata niza prostog tipa int ili char.
+Generisanje koda: U trenutku obilaska nove ubacene smene na steku se ne nalazi nista jer cvor Designator koji je obidjen nije prosao kroz Factor Designator gde se radi stavljanje na stek. Morate na steku takodje staviti duzinu konkretnog niza koristeci instrukciju arraylenght. Neophodno je takodje obezbediti da na steku postoji vrednost koja ce biti index niza za prolazak kroz niz. Istovremeno na steku cuvate do tad pronadjen najveci element niza. Kao pocetni najveci element mozete staviti prvi ili poslednji element niza. Znaci predpetlja na steku ce imati adresu niza, njegovu duzinu, index i trenutnu maksimalnu vrednost. Svaka provera proverava trenutni element na konkretnom indeksu i najveci do tad nadjeni element na steku. Kada se obidje ceo niz preskoci se kod za poredjenje elementa i bitno je na kraju ocistiti stek od svih koriscenih pomocnih vrednosti i ostaviti samo element niza koji je pronadjen kao najveci.
+
+////////////////////////////////
+3.
+Moguce je iskoristiti kljucnu rec "final" ispred globalne promenljive niza, pri cemu kljucna rec final utice na niz tako sto zabranjuje visestruki upis u svaki element konkretnog niza. Preciznije, u svaki element niza se moze vrsiti upis neke vrednosti samo jedamput. U slucaju visetrukog upisa u element niza baciti internu runtime gresku. Final kljucna rec nema uticaj na globalne promenljive koje nisu nizovi.
+
+Gramatika:
+VarDecl = ["final"] Type ident [ʺ[ʺ ʺ]ʺ] {ʺ,ʺ ident [ʺ[ʺ ʺ]ʺ]} ʺ;ʺ .
+
+Primer:
+final int arr[];
+
+Test:
+	program Test
+	final int arr[];
+	{
+		void main() {
+			arr = new int[1];
+			arr[0] = 0;
+			arr[0] = 3; //internal runtime error
+		}
+	}
+
+Hints: (?)
+Leksicka analiza: Ubaciti kljucnu rec final u mjlexer.lex(.flex) fajl sa regexom "final" i dati joj novi identifikator npr. sym.FINAL .
+Sintaksna analiza: Napraviti opcioni netermialn koji moze biti ili FINAL terminal ili epsilon smena. Taj neterminal ubaciti samo ispred Type neterminala kod liste deklaracija globalnih promenljivih.
+Semanticka analiza: Kada se detektuje koriscenje reci final postaviti fleg, tj. fleg se postavlja u smeni gde se javio FINAL terminal a fleg se brise kada se zavrsi cela konkretna lista deklaracija globalnih promenljivih. U trenutku ubacivanja globalnog niza u tabelu simbola ispita se fleg i ukoliko je fleg postavljen na neki nacin u objektni cvor niza upisati da se radi o final nizu, npr. postaviti FpPos polje na 2 jer se to polje za globalne promenljive ne kroisti.
+Generisanje koda: U generisanju koda prilikom alokacije dinamickog prostora za konkretan niz pitati da li je final, tj. da li je polje FpPos za njegov objektni cvor postavljeno na vrednost 2 sto je uradjeno u prethodnoj fazi. U slucaju da jeste final niz onda alocirati duplo vecu duzinu niza kako bi drugi deo niza, dodatno alocirani deo, bio koriscen kao mesto gde ce se cuvati flegovi za svaki element niza koji govore da li se ikada vrsio upis u konkretan element. Svaki put kada se vrsi upis u neku promenljivu proveriti da li je ta promeljiva Obj.Elem i ako jeste u visit za dodelu vrednosti dodati kod koji ce postaviti fleg dodele za konkretan element konkretnog final niza.
+
+////////////////////////////////
+4.
+Moguce je iskoristiti simbol "^" izmedju promenljive niza i numericke konstante, pri cemu ta operacija vrsi bocni efekat na niz, odnosno na sve elemente niza tako sto mnozi svaki element niza sa numerickom konstantom desno od simbola ^.
+
+Gramatika:
+Designator "^" NumConst
+
+Primer:
+int arr[];
+arr ^ 4;
+
+Test:
+	program Test
+	int arr[];
+	{
+		void main() {
+			arr = new int[3];
+			arr[0] = 1;
+			arr[1] = 2;
+			arr[2] = 3;
+			arr^3;
+			print(arr[0]);//3
+			print(eol);
+			print(arr[1]);//6
+			print(eol);
+			print(arr[2]);//9
+			print(eol);
+		}
+	}
+
+Hints: (?)
+Leksicka analiza: Ubaciti symbol ^ u mjlexer.lex(.flex) fajl sa regexom "^" i dati mu novi identifikator npr. sym.CARET .
+Sintaksna analiza: Smenu *Designator CARET NumConst* ubaciti kao novi designator statement, iz razloga jer on vrsi bocni efekat na niz, tj. izvrsavanje izraza ne ostavlja nikakav rezultat na expression steku.
+Semanticka analiza: Proveriti da li je designator nizovska promenljiva, tj. da li strukturni cvor njegovog objektnog cvora ima kind polje Struct.Array . Takodje proveriti da li su tipovi elemenata niza prostog tipa int.
+Generisanje koda: U trenutku obilaska novo uvedene smene na steku se ne nalazi nista, jer designator smena koja nema indeksiranje ne ostavlja nista na steku ukoliko je unutar designator statement neterminala. Neophodno je postaviti adresu niza, promenljivu koja ce se koristiti za indeksiranje kroz niz i promenljivu sa kojom svaki element niza treba da se pomnozi. Proci kroz ceo niz i prilikom mnozenja svakog elementa vratiti novu izracunatu vrednost na njegovo inicijalno mestu u nizu.
+
+////////////////////////////////
+5.
+Moguce je iskoristiti simbol "@" izmedju dve promenljive niza, pri cemu ta operacija formira NOVI niz duzine duzeg od dva navedena niza nad kojima se operacija @ izvrsava. Vrednosti elemenata rezultujuceg niza predstavljaju zbir dva elementa na istim pozicijama u navedenim nizovima. Ukoliko jedan od nizova nema odgovarajuci element u drugom nizu, odnosno ako je duzi od drugog niza, racunati kao da se element duzeg niza sabira sa 0.
+Laksa varijanta modifikacije je da se operacija izvrsava samo nad nizovima iste duzine, a ukoliko su navedeni nizovi razlicitih duzina da se baci interna runtime greska.
+
+Gramatika:
+Designator "@" Designator
+
+Primer:
+int arr1[], arr2[], arr3[];
+arr1 = arr2 @ arr3;
+
+Test:
+	program Test
+	int arr1[], arr2[], arr3[];
+	{
+		void main() {
+			arr2 = new int[3];
+			arr2[0] = 1;
+			arr2[1] = 2;
+			arr2[2] = 3;
+			arr3 = new int[5];
+			arr3[0] = 11;
+			arr3[1] = 12;
+			arr3[2] = 13;
+			arr3[3] = 14;
+			arr3[4] = 15;
+			arr1 = arr2 @ arr3; //u laksoj varijanti modifikacije ovaj izraz bi prouzrokovao internal runtime error
+			print(arr1[0]);//12
+			print(eol);
+			print(arr1[1]);//14
+			print(eol);
+			print(arr1[2]);//16
+			print(eol);
+			print(arr1[3]);//14
+			print(eol);
+			print(arr1[4]);//15
+			print(eol);
+		}
+	}
+
+Hints: (?)
+Leksicka analiza: Ubaciti symbol @ u mjlexer.lex(.flex) fajl sa regexom "@" i dati mu novi identifikator npr. sym.AT .
+Sintaksna analiza: Navedena operacija je binarna operacija, koja je levo asocijativna kao na primer *. Mesto u stablu nije preterano bitno u odnosu na sabiranje i mnozenje, samo je bitno da budete svesni njegove pozicije ukoliko se operacija @ kombinuje sa +/- i *//. Moj predlog je da se postavi kao najprioritetnija binarna operacija, odnosno ispod mnozenja a pre unarnig operatora u stablu.
+Semanticka analiza: Proveriti da li su oba designator-a nizovske promenljive, tj. da li strukturni cvorovi njihovih objektnih cvorova imaju kind polja Struct.Array . Takodje proveriti da li su tipovi elemenata nizova prostog tipa int.
+Generisanje koda: Rezultat operacija mora na steku da ostavlja adresu novonastalog niza ;)
+
+
+
+1. "+++" radi uvecavanje promenljive za 2
+2. "~" niz~1, 2~ radi swap ta 2 elementa niza
+3. "#" #niz, nalazi max element niza
+4. x@y -> x = x^2 + 2*x*y + y^2
+5. niz~broj, radi: niz[broj] = niz[broj] + niz[arraylength - broj]
+6. !!niz, expr => svaki el niza uvecava za expr
+7. niz[broj1] nizmajmun broj2 => vraca niz[(broj1 + broj2) % arraylength]
+8. Ukoliko se unutar print naredbe nadje promenljiva tipa niza treba ispisati sve el konkretnog niza. Ukoliko se koristi print sa zarezom treba ispisati el niza koji se nalazi na indeksu broja desno od zareza (indeksiranje niza preko print naredbe)
+9. Faktorijel 2~, a!, 2 + 3!, 2*4!, (2+5)! Faktorijel je najprioritetniji, samo je zagrada prioritetnija od njega
+10. ##niz[i] radi niz[i] = niz[i] * niz[i], tjst kvadrira el niza. Moze da se kvadrira samo el niza koji je tipa int
+11. Moguce je iskoristiti simbol "@" izmedju dve promenljive niza, pri cemu ta operacija formira novi niz duzine duzeog od dva navedena niza nad kojima se operacija @ izvrsava. Vrednosti elemenata rezultujuceg niza predstavljaju zbir dva elementa na istim pozicijama u navedenim nizovima. Ukoliko jedan od nizova nema odg. element u drugom nizu, odnosno ako je duzi od drugog niza, racunati kao da se element niza sabira sa 0.
+12. ^^niz, racuna vrednost boolean niza, npr true true false false, vraca int vrednost 12. 
+14. expr1 <=> expr2, vraca 1 ako je expr1 > expr2, -1 za expr2 > expr1, 0 za expr1 = expr2, <=> je najprio. operator
+16. "final" ispred globalne promenljive niza. FInal utice na niz tako sto zabranjuje mnogostruki upis u svaki el datog niza. U svaki el niza se moze vrsiti upis neke vrednosti samo jednom. U slucaju drugog ili nekog treceg upisa u el niza baciti internu runtime gresku (trap). Final kljucna rec nema uticaj na glob. promenljive koje nisu nizovskog tipa.
+17. Uvesti operator a## koji vraca a^2 ako je a parno ili a^3 ako je a neparno
+18. Moguce je iskoristiti simbol '^' izmedju promenljive niza i numericke konstante, pri cemu ta operacija vrsi bocni efekat na niz, odnosno sve el niza tako sto mnozi svaki el niza sa numerickom konstantnom desno od simbola ^.
+19. Bocni efekat na niz @@niz[i],expr a to radi uvecanje svakog el za expr  
+20. niz = [x, , z], u niz[0] smesta x, u niz[2] smesta z. Sa leve strane mora da bude niz, sa desne mogu da budu el niza, ili obicne promenljive istog tipa kao sto je tip el niza sa leve strane. 
+21. niz1 = niz2, dodeliti niz2 nizu1
+
+22. Expr ::= Expr ?? Expr, rezultat treba da bude levi izraz ako je različit od nule ako nije onda desni
+23. Designator ?= Expr
+	Oba int
+	Designator ako je 0 dobija vrednost Expr u suprotnom ostaje isti

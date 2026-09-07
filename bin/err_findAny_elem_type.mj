@@ -1,0 +1,12 @@
+program ErrFindAnyElemType
+bool found;
+int arr[];
+{
+	void main()
+	{
+		arr = new int[2];
+		arr[0] = 1;
+		arr[1] = 2;
+		found = arr.findAny('a');
+	}
+}

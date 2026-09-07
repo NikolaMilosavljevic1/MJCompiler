@@ -11,7 +11,7 @@ import java_cup.runtime.Symbol;
 		return new Symbol(type, yyline+1, yycolumn);
 	}
 	
-	// ukljucivanje informacije o poziciji tokena
+	// ukljucivanje informacije o poziciji tokena sa vrednoscu
 	private Symbol new_symbol(int type, Object value) {
 		return new Symbol(type, yyline+1, yycolumn, value);
 	}
@@ -22,8 +22,6 @@ import java_cup.runtime.Symbol;
 %line
 %column
 
-%xstate COMMENT
-
 %eofval{
 	return new_symbol(sym.EOF);
 %eofval}
@@ -33,36 +31,24 @@ import java_cup.runtime.Symbol;
 " " 	{ }
 "\b" 	{ }
 "\t" 	{ }
-"\r\n" 	{ }
+"\r\n" | "\n" | "\r" 	{ }
 "\f" 	{ }
 
-"//" 			{yybegin(COMMENT);}
-<COMMENT>.		{yybegin(COMMENT);}
-<COMMENT>"\r\n" {yybegin(YYINITIAL);} 
+"//"[^\r\n]*("\r\n" | "\n" | "\r")? { }
 
 "program"   { return new_symbol(sym.PROG,     yytext()); }
-"break"     { return new_symbol(sym.BREAK,    yytext()); }
-"enum"      { return new_symbol(sym.ENUM,     yytext()); }
-"else"      { return new_symbol(sym.ELSE,     yytext()); }
 "const"     { return new_symbol(sym.CONST,    yytext()); }
-"if"        { return new_symbol(sym.IF,       yytext()); }
 "new"       { return new_symbol(sym.NEW,      yytext()); }
 "print"     { return new_symbol(sym.PRINT,    yytext()); }
 "read"      { return new_symbol(sym.READ,     yytext()); }
-"return"    { return new_symbol(sym.RETURN,   yytext()); }
 "void"      { return new_symbol(sym.VOID,     yytext()); }
-"continue"  { return new_symbol(sym.CONTINUE, yytext()); }
-"for"       { return new_symbol(sym.FOR,      yytext()); }
 "length"    { return new_symbol(sym.LENGTH,   yytext()); }
-"switch"    { return new_symbol(sym.SWITCH,   yytext()); }
-"case"      { return new_symbol(sym.CASE,     yytext()); }
+"findAny"   { return new_symbol(sym.FINDANY,  yytext()); }
 
 "=="        { return new_symbol(sym.EQEQ,   yytext()); }
 "!="        { return new_symbol(sym.NOT,    yytext()); }
 ">="        { return new_symbol(sym.BEQ,    yytext()); }
 "<="        { return new_symbol(sym.LEQ,    yytext()); }
-"&&"        { return new_symbol(sym.AND,    yytext()); }
-"||"        { return new_symbol(sym.OR,     yytext()); }
 "++"        { return new_symbol(sym.INC,    yytext()); }
 "--"        { return new_symbol(sym.DEC,    yytext()); }
 
@@ -88,7 +74,7 @@ import java_cup.runtime.Symbol;
 "#"			{ return new_symbol(sym.TARABA,         yytext()); }
 
 ("true"|"false") 				{ return new_symbol(sym.BOOL, yytext().equals("true") ? 1 : 0);}
-([a-z]|[A-Z])[a-z|A-Z|0-9|_]*   { return new_symbol(sym.IDENT, yytext());}
+([a-z]|[A-Z])[a-zA-Z0-9_]*   { return new_symbol(sym.IDENT, yytext());}
 [0-9]+ 							{ return new_symbol(sym.NUMBER, new Integer (yytext()));}
 "'"."'" 						{ return new_symbol(sym.CHARACTER, new Character(yytext().charAt(1)));}
 

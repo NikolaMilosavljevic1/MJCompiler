@@ -1,0 +1,14 @@
+program Test
+int arr[];
+{
+	void main()
+	{
+		arr = new int[3];
+		arr[0] = 2;
+		arr[1] = 4;
+		arr[2] = 6;
+		print(arr);
+		print(eol);
+		print(arr, 1);
+	}
+}

@@ -1,9 +1,5 @@
 package rs.ac.bg.etf.pp1;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Stack;
-
 import rs.ac.bg.etf.pp1.ast.*;
 import rs.etf.pp1.mj.runtime.Code;
 import rs.etf.pp1.symboltable.Tab;
@@ -13,7 +9,10 @@ import rs.etf.pp1.symboltable.concepts.Struct;
 public class CodeGenerator extends VisitorAdaptor {
 
     private int mainPC;
-    private static final int FIELD_SIZE = 4;
+    private int findAnyAdr;
+    private int findAnyCharAdr;
+    private Obj programObj;
+    private Obj currentMethod;
 
     public int getMainPc() { return mainPC; }
      
@@ -23,11 +22,16 @@ public class CodeGenerator extends VisitorAdaptor {
 
     private void initPredeclaredMethods() {
         Obj ord = Tab.find("ord");
-        Obj chr = Tab.find("chr");
         ord.setAdr(Code.pc);
-        chr.setAdr(Code.pc);
         Code.put(Code.enter); Code.put(1); Code.put(1);
         Code.put(Code.load_n); 
+        Code.put(Code.exit);
+        Code.put(Code.return_);
+
+        Obj chr = Tab.find("chr");
+        chr.setAdr(Code.pc);
+        Code.put(Code.enter); Code.put(1); Code.put(1);
+        Code.put(Code.load_n);
         Code.put(Code.exit);
         Code.put(Code.return_);
 
@@ -38,6 +42,115 @@ public class CodeGenerator extends VisitorAdaptor {
         Code.put(Code.arraylength);
         Code.put(Code.exit);
         Code.put(Code.return_);
+
+        initFindAnyMethod();
+        initFindAnyCharMethod();
+    }
+
+    
+    private void initFindAnyMethod() {
+        findAnyAdr = Code.pc;
+        Code.put(Code.enter);
+        Code.put(2);
+        Code.put(3);
+
+        Code.put(Code.load_1);
+        Code.put(Code.arraylength);
+        Code.loadConst(1);
+        Code.put(Code.sub);
+        Code.put(Code.store_2);
+
+        int loopStart = Code.pc;
+        Code.put(Code.load_2);
+        Code.loadConst(0);
+        Code.putFalseJump(Code.ge, 0);
+        int notFoundJump = Code.pc - 2;
+
+        Code.put(Code.load_1);
+        Code.put(Code.load_2);
+        Code.put(Code.aload);
+        Code.put(Code.load_n);
+        Code.putFalseJump(Code.eq, 0);
+        int continueJump = Code.pc - 2;
+
+        Code.loadConst(1);
+        Code.putJump(0);
+        int endJump = Code.pc - 2;
+
+        Code.fixup(continueJump);
+        Code.put(Code.load_2);
+        Code.loadConst(1);
+        Code.put(Code.sub);
+        Code.put(Code.store_2);
+        Code.putJump(loopStart);
+
+        Code.fixup(notFoundJump);
+        Code.loadConst(0);
+        Code.fixup(endJump);
+
+        Code.put(Code.exit);
+        Code.put(Code.return_);
+    }
+
+    // Same as findAny, but for char, uses baload
+    private void initFindAnyCharMethod() {
+        findAnyCharAdr = Code.pc;
+        Code.put(Code.enter);
+        Code.put(2);
+        Code.put(3);
+
+        Code.put(Code.load_1);
+        Code.put(Code.arraylength);
+        Code.loadConst(1);
+        Code.put(Code.sub);
+        Code.put(Code.store_2);
+
+        int loopStart = Code.pc;
+        Code.put(Code.load_2);
+        Code.loadConst(0);
+        Code.putFalseJump(Code.ge, 0);
+        int notFoundJump = Code.pc - 2;
+
+        Code.put(Code.load_1);
+        Code.put(Code.load_2);
+        Code.put(Code.baload);
+        Code.put(Code.load_n);
+        Code.putFalseJump(Code.eq, 0);
+        int continueJump = Code.pc - 2;
+
+        Code.loadConst(1);
+        Code.putJump(0);
+        int endJump = Code.pc - 2;
+
+        Code.fixup(continueJump);
+        Code.put(Code.load_2);
+        Code.loadConst(1);
+        Code.put(Code.sub);
+        Code.put(Code.store_2);
+        Code.putJump(loopStart);
+
+        Code.fixup(notFoundJump);
+        Code.loadConst(0);
+        Code.fixup(endJump);
+
+        Code.put(Code.exit);
+        Code.put(Code.return_);
+    }
+
+    private void emitFindAnyCall(Struct elemType) {
+        int target = elemType.equals(Tab.charType) ? findAnyCharAdr : findAnyAdr;
+        int offset = target - Code.pc;
+        Code.put(Code.call);
+        Code.put2(offset);
+    }
+
+    // =========================================================================
+    // Program
+    // =========================================================================
+
+    @Override
+    public void visit(ProgName n) {
+        programObj = Tab.find(n.getI1());
     }
 
     // =========================================================================
@@ -45,21 +158,13 @@ public class CodeGenerator extends VisitorAdaptor {
     // =========================================================================
 
     @Override
-    public void visit(MethodTypeAndName_type n) {
-        n.obj.setAdr(Code.pc);
-        if ("main".equalsIgnoreCase(n.getI2())) mainPC = Code.pc;
+    public void visit(MethodName name) {
+        currentMethod = name.obj;
+        name.obj.setAdr(Code.pc);
+        mainPC = Code.pc;
         Code.put(Code.enter);
-        Code.put(n.obj.getLevel());
-        Code.put(n.obj.getLocalSymbols().size());
-    }
-
-    @Override
-    public void visit(MethodTypeAndName_void n) {
-        n.obj.setAdr(Code.pc);
-        if ("main".equalsIgnoreCase(n.getI1())) mainPC = Code.pc;
-        Code.put(Code.enter);
-        Code.put(n.obj.getLevel());
-        Code.put(n.obj.getLocalSymbols().size());
+        Code.put(name.obj.getLevel());
+        Code.put(name.obj.getLocalSymbols().size());
     }
 
     @Override
@@ -76,37 +181,18 @@ public class CodeGenerator extends VisitorAdaptor {
     public void visit(DesignatorStatement_assign n) {
         Code.store(n.getDesignator().obj);
     }
-    
+
     @Override
-    public void visit(DesignatorStatement_assign_TARABA designatorStatement_assign_TARABA) {
-    	int max = -999999;
-    	Code.loadConst(0); // [arr, ind]
-    	int loopStart = Code.pc;
-    	Code.put(Code.dup2); //[arr, ind, arr, ind]
-    	Code.put(Code.pop); //[arr, ind, arr]
-    	Code.put(Code.dup2); //[arr, ind, arr, ind, arr]
-    	Code.put(Code.arraylength); //[arr, ind, arr, ind, len];
+    public void visit(AssignPart_findAny n) {
+        Obj arr = n.getDesignatorBase().obj;
+        if (arr == Tab.noObj) return;
 
-    	Code.putFalseJump(Code.lt, 0); //[arr, ind, arr]
-    	int patchAddr = Code.pc - 2;
-    	Code.put(Code.pop); //[arr, ind]
-    	Code.put(Code.dup2); //[arr, ind, arr, ind]
-    	
-    	Code.put(Code.aload); // [arr, ind, arr[ind]]
-    	Code.loadConst(0);
-    	Code.put(Code.print); //[arr, ind]
-    	
-    	Code.loadConst(1);
-    	Code.put(Code.add);
-    	
-    	Code.putJump(loopStart);
-    	Code.fixup(patchAddr);
-    	
-    	Code.put(Code.pop);
-    	Code.put(Code.pop);
-    	Code.put(Code.pop);
+        // Expr is already on stack: [needle]
+        Code.load(arr); // [needle, arrRef]
+        emitFindAnyCall(arr.getType().getElemType());
+        // [0|1] ready for store in DesignatorStatement_assign
     }
-
+    
     @Override
     public void visit(DesignatorStatement_actpars n) {
         Obj func = n.getDesignator().obj;
@@ -149,63 +235,12 @@ public class CodeGenerator extends VisitorAdaptor {
         Code.put(dest.getType().equals(Tab.charType) ? Code.bread : Code.read);
         Code.store(dest);
     }
-
-//    @Override
-//    public void visit(Statement_printExpr n) {
-//        Code.loadConst(0);
-//        Code.put(n.getExpr().struct.equals(Tab.charType) ? Code.bprint : Code.print);
-//    }
-//
-//    @Override
-//    public void visit(Statement_printExprNumber n) {
-//        Code.loadConst(n.getN2());
-//        Code.put(n.getExpr().struct.equals(Tab.charType) ? Code.bprint : Code.print);
-//    }
     
     @Override
     public void visit(Statement_printExpr n) {
         Struct type = n.getExpr().struct;
-        
-        if (type.getKind() == Struct.Array) {
-            // [adrNiza]
-            
-            Code.loadConst(0); //[adrNiza, 0]
-            int loopStart = Code.pc; // Pamtimo početak petlje
-            
-            Code.put(Code.dup2);   // [adrNiza, i, adrNiza, i]
-            Code.put(Code.pop);    // [adrNiza, i, adrNiza]
-            Code.put(Code.arraylength); // [adrNiza, i, len]
-            Code.put(Code.dup2); //[adrNiza, i, len, i, len]
-            Code.put(Code.pop); //[adrNiza, i, len, i]
-            
-            Code.putFalseJump(Code.gt, 0); 
-            int patchAddr = Code.pc - 2;
-            
-            Code.put(Code.dup2);   // [adrNiza, i, adrNiza, i]
-            if (type.getElemType() == Tab.charType) {
-                Code.put(Code.baload); // Učitaj char bajt
-                Code.loadConst(0);     // Širina ispisa 0
-                Code.put(Code.bprint); // Štampaj char
-            } else {
-                Code.put(Code.aload);  // Učitaj int/bool reč
-                Code.loadConst(0);     // Širina ispisa 0
-                Code.put(Code.print);  // Štampaj int
-            }
-            
-            // Inkrement indeksa i povratak na početak
-            Code.loadConst(1);
-            Code.put(Code.add);    // i++
-            Code.putJump(loopStart);
-            
-            // Kraj petlje: fiksiranje skoka i čišćenje steka
-            Code.fixup(patchAddr);
-            Code.put(Code.pop);    // Skloni preostali indeks
-            Code.put(Code.pop);    // Skloni adresu niza
-        } else {
-            // Standardna MicroJava print logika za proste tipove
-            Code.loadConst(0);
-            Code.put(type.equals(Tab.charType) ? Code.bprint : Code.print);
-        }
+        Code.loadConst(0);
+        Code.put(type.equals(Tab.charType) ? Code.bprint : Code.print);
     }
     
     @Override
@@ -231,23 +266,6 @@ public class CodeGenerator extends VisitorAdaptor {
     	}
     }
 
-    @Override
-    public void visit(Statement_returnExprSemi n) {
-        Code.put(Code.exit);
-        Code.put(Code.return_);
-    }
-
-    @Override
-    public void visit(Statement_returnSemi n) {
-        Code.put(Code.exit);
-        Code.put(Code.return_);
-    }
-
-    private int condDepth = 0;
-
-    private final Stack<Integer> skipCondFact  = new Stack<>();
-    private final Stack<Integer> skipCondition = new Stack<>();
-
     private int relopCode(Relop r) {
         if (r instanceof Relop_eq)     return Code.eq;
         if (r instanceof Relop_not)    return Code.ne;
@@ -260,40 +278,15 @@ public class CodeGenerator extends VisitorAdaptor {
 
     @Override
     public void visit(RelExpr_relop n) {
-        if (condDepth > 0) {
-            Code.putFalseJump(relopCode(n.getRelop()), 0);
-            skipCondFact.push(Code.pc - 2);
-        } else {
-            Code.putFalseJump(relopCode(n.getRelop()), 0);
-            int falseJump = Code.pc - 2;
-            Code.loadConst(1);
-            Code.putJump(0);
-            int endJump = Code.pc - 2;
-            Code.fixup(falseJump);
-            Code.loadConst(0);
-            Code.fixup(endJump);
-        }
-    }
-
-    @Override
-    public void visit(RelExpr_expr n) {
-        if (condDepth == 0) return;
-        Code.loadConst(0);
-        Code.putFalseJump(Code.ne, 0);
-        skipCondFact.push(Code.pc - 2);
-    }
-
-    private void closeAndTerm() {
-        if (condDepth == 0) return;
+        Code.putFalseJump(relopCode(n.getRelop()), 0);
+        int falseJump = Code.pc - 2;
+        Code.loadConst(1);
         Code.putJump(0);
-        skipCondition.push(Code.pc - 2);
-        while (!skipCondFact.empty())
-            Code.fixup(skipCondFact.pop());
+        int endJump = Code.pc - 2;
+        Code.fixup(falseJump);
+        Code.loadConst(0);
+        Code.fixup(endJump);
     }
-
-    @Override public void visit(AndExpr_more n) { closeAndTerm(); }
-    @Override public void visit(AndExpr_expr n)  { closeAndTerm(); }
-    
 
     // =========================================================================
     // Arithmetic / unary
@@ -313,9 +306,13 @@ public class CodeGenerator extends VisitorAdaptor {
     }
 
     @Override
-    public void visit(UnaryExpr n) {
-        if (n.getUnary() instanceof Unary_m)
-            Code.put(Code.neg);
+    public void visit(UnaryExpr_un n) {
+        Code.put(Code.neg);
+    }
+
+    @Override
+    public void visit(UnaryExpr_fac n) {
+        // factor already on stack
     }
 
     // =========================================================================
@@ -323,20 +320,24 @@ public class CodeGenerator extends VisitorAdaptor {
     // =========================================================================
 
     @Override
-    public void visit(FactorChoice_desList n) {
-        Designator d = n.getDesignator();
-        // Designator_length already emitted load+arraylength in its own visit
-        if (d instanceof Designator_length) return;
-        Code.load(d.obj);
+    public void visit(FactorChoice_base n) {
+        DesignatorBase base = n.getDesignatorBase();
+        if (base == null || base.obj == Tab.noObj) return;
+        if (n.getFactorDotSuffix() instanceof FactorDotSuffix_length) {
+            Code.load(base.obj);
+            Code.put(Code.arraylength);
+        } else {
+            Code.load(base.obj);
+        }
     }
 
     @Override
-    public void visit(FactorChoice_actPars n) {
-        Obj func = n.getDesignator().obj;
+    public void visit(FactorChoice_call n) {
+        Obj func = n.getDesignatorBase().obj;
+        if (func == Tab.noObj) return;
         int offset = func.getAdr() - Code.pc;
         Code.put(Code.call);
         Code.put2(offset);
-        // Return value stays on stack (expression context)
     }
 
     @Override
@@ -352,56 +353,68 @@ public class CodeGenerator extends VisitorAdaptor {
         Code.put(n.getType().struct.equals(Tab.charType) ? 0 : 1);
     }
 
-    @Override
-    public void visit(FactorChoice_newType n) {
-        Code.put(Code.new_);
-        Code.put2(n.getType().struct.getNumberOfFields() * FIELD_SIZE);
-    }
-
     // =========================================================================
     // Designator – array element and length access
     // =========================================================================
 
-    @Override
-    public void visit(DesignatorArrayStart n) {
-        SyntaxNode parent = n.getParent();
-        if (parent instanceof Designator_expr) {
-            Code.load(((Designator_expr) parent).getDesignator().obj);
+    private Obj findArrayVar(String name) {
+        Obj o = Tab.find(name);
+        if (o != Tab.noObj) return o;
+        if (programObj != null) {
+            o = findInScope(programObj, name);
+            if (o != Tab.noObj) return o;
         }
+        if (currentMethod != null) {
+            o = findInScope(currentMethod, name);
+            if (o != Tab.noObj) return o;
+        }
+        return Tab.noObj;
+    }
+
+    private Obj findInScope(Obj scope, String name) {
+        for (Obj sym : scope.getLocalSymbols()) {
+            if (name.equals(sym.getName())) return sym;
+        }
+        return Tab.noObj;
     }
 
     @Override
-    public void visit(Designator_length n) {
-        Code.load(n.getDesignator().obj);
-        Code.put(Code.arraylength);
+    public void visit(DesignatorArrayStart n) {
+        String arrName = null;
+        SyntaxNode parent = n.getParent();
+        if (parent instanceof Designator_expr) {
+            arrName = ((Designator_expr) parent).getI1();
+        } else if (parent instanceof DesignatorBase_expr) {
+            arrName = ((DesignatorBase_expr) parent).getI1();
+        }
+        if (arrName == null) return;
+        Obj arr = findArrayVar(arrName);
+        if (arr != Tab.noObj) Code.load(arr);
     }
 
     // =========================================================================
     // Ternary operator
     // =========================================================================
 
-    private final Stack<Integer> ternFalseStack = new Stack<>();
-    private final Stack<Integer> ternEndStack   = new Stack<>();
-    
+    private int ternFalse;
+    private int ternEnd;
+
     @Override
     public void visit(TernaryCondEnd n) {
         Code.loadConst(0);
-        Code.putFalseJump(Code.ne, 0);   // jeq: jump if value == 0
-        ternFalseStack.push(Code.pc - 2);
+        Code.putFalseJump(Code.ne, 0);
+        ternFalse = Code.pc - 2;
     }
 
     @Override
     public void visit(TernaryThenEnd n) {
-        // End of then-branch: jump over else-branch.
         Code.putJump(0);
-        ternEndStack.push(Code.pc - 2);
-        // FALSE path (else-branch start) arrives here.
-        Code.fixup(ternFalseStack.pop());
+        ternEnd = Code.pc - 2;
+        Code.fixup(ternFalse);
     }
 
     @Override
     public void visit(Expr_ternary n) {
-        // End of else-branch: TRUE path from after-then rejoins here.
-        Code.fixup(ternEndStack.pop());
+        Code.fixup(ternEnd);
     }
 }

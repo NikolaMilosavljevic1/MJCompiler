@@ -1,4 +1,4 @@
-package rs.ac.bg.etf.pp1;
+		package rs.ac.bg.etf.pp1;
 
 import java_cup.runtime.*;
 import org.apache.log4j.*;
@@ -46,49 +46,45 @@ scan with {:
 :}
 
 
-terminal PROG, BREAK, ENUM, ELSE, CONST, IF, NEW, PRINT, READ, RETURN, VOID, CONTINUE, FOR, LENGTH, SWITCH, CASE;
-terminal PLUS, MINUS, MUL, DIV, MOD, EQEQ, NOT, BIGGER, BEQ, LESS, LEQ, AND, OR, EQ, INC, DEC, SEMI, COLON, COMMA, DOT, OBRACKETS, CBRACKETS, OBRACES, CBRACES, OPARENTHESES, CPARENTHESES, QUESTION;
+terminal PROG, CONST, NEW, PRINT, READ, VOID, LENGTH;
+terminal PLUS, MINUS, MUL, DIV, MOD, EQEQ, NOT, BIGGER, BEQ, LESS, LEQ, EQ, INC, DEC, SEMI, COLON, COMMA, DOT, OBRACKETS, CBRACKETS, OBRACES, CBRACES, OPARENTHESES, CPARENTHESES, QUESTION;
 terminal Integer NUMBER, BOOL;
 terminal Character CHARACTER;
 terminal String IDENT;
 terminal TARABA;
+terminal FINDANY;
 
 
 nonterminal Program, ProgName;
-nonterminal ConVarEnumDeclList, MethodDeclList;
-nonterminal ConDeclList, VarDeclList, EnumDeclList;
+nonterminal ConVarDeclList, MethodDeclList;
+nonterminal ConDeclList, VarDeclList;
 nonterminal ConDecl, ConDeclListMore;
 nonterminal Constant;
 nonterminal VarDecl, VarDeclListMore;
-nonterminal EnumDecl, EnumDeclListMore, EnumName;
 nonterminal MethodDecl;
-nonterminal FormParsList, VarDeclListRet, StatementList;
-nonterminal FormPar, FormParsListMore;
+nonterminal VarDeclListRet, StatementList;
 nonterminal Statement;
-nonterminal DesignatorStatement, ElseStmt, CaseStmt, ForBody;
+nonterminal DesignatorStatement;
 nonterminal ActParsList;
 nonterminal ActParsMore;
 nonterminal Assignop, Relop, Addop, Mulop;
-nonterminal Unary;
 nonterminal DesignatorArrayStart;
+nonterminal AssignPart, FactorDotSuffix;
 
 nonterminal TernaryCondEnd;
 nonterminal TernaryThenEnd;
 
-nonterminal rs.etf.pp1.symboltable.concepts.Struct FactorChoice, UnaryExpr, Expr, OrExpr, AndExpr, RelExpr, AddExpr, MulExpr, Type;
-nonterminal rs.etf.pp1.symboltable.concepts.Obj Designator, MethodTypeAndName;
-precedence left ELSE;
+nonterminal rs.etf.pp1.symboltable.concepts.Struct FactorChoice, UnaryExpr, Expr, RelExpr, AddExpr, MulExpr, Type;
+nonterminal rs.etf.pp1.symboltable.concepts.Obj Designator, DesignatorBase, MethodName;
 
-Program ::= (Program) PROG ProgName ConVarEnumDeclList OPARENTHESES MethodDeclList CPARENTHESES;
+Program ::= (Program) PROG ProgName ConVarDeclList OPARENTHESES MethodDeclList CPARENTHESES;
 ProgName ::= (ProgName) IDENT;
 
-ConVarEnumDeclList ::= (ConVarEnumDeclList_c) ConVarEnumDeclList ConDeclList
+ConVarDeclList ::= (ConVarDeclList_c) ConVarDeclList ConDeclList
 					|
-					(ConVarEnumDeclList_v) ConVarEnumDeclList VarDeclList
+					(ConVarDeclList_v) ConVarDeclList VarDeclList
 					|
-					(ConVarEnumDeclList_e) ConVarEnumDeclList EnumDeclList
-					|
-					(ConVarEnumDeclList_eps)
+					(ConVarDeclList_eps)
 					;
 ConDeclList	::= (ConDeclList) CONST Type ConDecl ConDeclListMore SEMI;
 
@@ -118,6 +114,7 @@ VarDecl ::= (VarDecl_ident) IDENT
 		|
 		(VarDecl_arr) IDENT OBRACES CBRACES
 		;
+		
 
 VarDeclListMore ::= (VarDeclListMore_arr) COMMA VarDecl VarDeclListMore
 				|
@@ -128,45 +125,13 @@ VarDeclListMore ::= (VarDeclListMore_arr) COMMA VarDecl VarDeclListMore
 				(VarDeclListMore_e)
 				;
 
-EnumDeclList ::= (EnumDeclList) ENUM EnumName OPARENTHESES EnumDecl EnumDeclListMore CPARENTHESES;
-EnumName ::= (EnumName) IDENT;
-
-EnumDecl ::= (EnumDecl_val) IDENT
-			|
-			(EnumDecl_assign) IDENT EQ NUMBER
-			;
-
-EnumDeclListMore ::= (EnumDeclListMore_more) COMMA EnumDecl EnumDeclListMore
-					|
-					(EnumDeclListMore_e)
-					;
-
 MethodDeclList ::= (MethodDeclList_rec) MethodDecl MethodDeclList
 				|
 				(MethodDeclList_e)
 				;
 
-MethodDecl ::= (MethodDecl) MethodTypeAndName OBRACKETS FormParsList CBRACKETS VarDeclListRet OPARENTHESES StatementList CPARENTHESES;
-MethodTypeAndName ::= (MethodTypeAndName_type) Type IDENT
-					|
-					(MethodTypeAndName_void) VOID IDENT
-					;
-
-FormParsList ::= (FormParsList_val) FormPar FormParsListMore
-				|
-				(FormParsList_e)
-				;
-FormPar ::= (FormPar_val) Type IDENT
-		|
-		(FormPar_arr) Type IDENT OBRACES CBRACES
-		|
-		(FormPar_error) error:e
-		{: parser.report_error("Oporavak od greske u FP na liniji: " + eleft, null); :}
-		;
-FormParsListMore ::= (FormParsListMore_more) COMMA FormPar FormParsListMore
-					|
-					(FormParsListMore_e)
-					;
+MethodDecl ::= (MethodDecl) VOID MethodName OBRACKETS CBRACKETS VarDeclListRet OPARENTHESES StatementList CPARENTHESES;
+MethodName ::= (MethodName) IDENT;
 
 VarDeclListRet ::= (VarDeclListRet_ret) VarDeclList VarDeclListRet
 				|
@@ -180,25 +145,22 @@ StatementList ::= (StatementList_rec) Statement StatementList
 
 Statement ::= (Statement_des) DesignatorStatement SEMI
 			|
-			(Statement_returnExprSemi) RETURN Expr SEMI
-			|
-			(Statement_returnSemi) RETURN SEMI
+			(Statement_error) error:e
+			{: parser.report_error("Oporavak od greske u Statement na liniji: " + eleft, null); :} SEMI	
 			|
 			(Statement_read) READ OBRACKETS Designator CBRACKETS SEMI
 			|
 			(Statement_printExprNumber) PRINT OBRACKETS Expr COMMA NUMBER CBRACKETS SEMI
 			|
 			(Statement_printExpr) PRINT OBRACKETS Expr CBRACKETS SEMI
-			|
-			(Statement_statements) OPARENTHESES StatementList CPARENTHESES
 			;
 
 
-DesignatorStatement ::= (DesignatorStatement_assign) Designator Assignop Expr
+DesignatorStatement ::= (DesignatorStatement_assign) Designator Assignop AssignPart
 					|
 					(DesignatorStatement_assign_TARABA) Designator Assignop TARABA Expr
 					|
-					(DesignatorStatement_error) error:e
+					(DesignatorStatement_error) Designator Assignop error:e
 					{: parser.report_error("Oporavak od greske u DS na liniji: " + eleft, null); :}
 					|
 					(DesignatorStatement_actpars) Designator OBRACKETS ActParsList CBRACKETS
@@ -207,6 +169,16 @@ DesignatorStatement ::= (DesignatorStatement_assign) Designator Assignop Expr
 					|
 					(DesignatorStatement_dec) Designator DEC
 					;
+	
+AssignPart ::= (AssignPart_findAny) DesignatorBase DOT FINDANY OBRACKETS Expr CBRACKETS
+				|
+				(AssignPart_Expr) Expr
+				;
+
+DesignatorBase ::= (DesignatorBase_ident) IDENT
+				|
+				(DesignatorBase_expr) IDENT OBRACES DesignatorArrayStart Expr CBRACES
+				;
 
 ActParsList ::= (ActParsList_list) ActParsMore
 			|
@@ -218,23 +190,11 @@ ActParsMore ::= (ActParsMore_expr) Expr
 			(ActParsMore_more) Expr COMMA ActParsMore
 			;
 
-ElseStmt ::= (ElseStmt_else) ELSE Statement
-			|
-			(ElseStmt_e)
-			;
-
-Expr ::= (Expr_ternary) OrExpr QUESTION TernaryCondEnd Expr TernaryThenEnd COLON Expr
+Expr ::= (Expr_ternary) RelExpr QUESTION TernaryCondEnd Expr TernaryThenEnd COLON Expr
 		|
-		(Expr_cond) OrExpr
+		(Expr_cond) RelExpr
 		;
-OrExpr ::= (OrExpr_more) OrExpr OR AndExpr
-		|
-		(OrExpr_expr) AndExpr
-		;
-AndExpr ::= (AndExpr_more) AndExpr AND RelExpr
-		|
-		(AndExpr_expr) RelExpr
-		;
+		
 RelExpr ::= (RelExpr_relop) AddExpr Relop AddExpr
 		|
 		(RelExpr_expr) AddExpr
@@ -247,16 +207,14 @@ MulExpr ::= (MulExpr_more) MulExpr Mulop UnaryExpr
 		|
 		(MulExpr_expr) UnaryExpr
 		;
-UnaryExpr ::= (UnaryExpr) Unary FactorChoice;
-
-Unary ::= (Unary_m) MINUS
+UnaryExpr ::= (UnaryExpr_un) MINUS UnaryExpr
 		|
-		(Unary_e)
+		(UnaryExpr_fac) FactorChoice
 		;
 
-FactorChoice ::= (FactorChoice_desList) Designator
+FactorChoice ::= (FactorChoice_call) DesignatorBase FactorDotSuffix OBRACKETS ActParsList CBRACKETS
 				|
-				(FactorChoice_actPars) Designator OBRACKETS ActParsList CBRACKETS
+				(FactorChoice_base) DesignatorBase FactorDotSuffix
 				|
 				(FactorChoice_num) NUMBER
 				|
@@ -264,20 +222,19 @@ FactorChoice ::= (FactorChoice_desList) Designator
 				|
 				(FactorChoice_bool) BOOL
 				|
-				(FactorChoice_newType) NEW Type
-				|
 				(FactorChoice_newTypeExpr) NEW Type OBRACES Expr CBRACES
 				|
 				(FactorChoice_expr) OBRACKETS Expr CBRACKETS
 				;
 
+FactorDotSuffix ::= (FactorDotSuffix_length) DOT LENGTH
+				|
+				(FactorDotSuffix_none)
+				;
+
 Designator ::= (Designator_ident) IDENT
 			|
-			(Designator_dot) Designator DOT IDENT
-			|
-			(Designator_length) Designator DOT LENGTH
-			|
-			(Designator_expr) Designator DesignatorArrayStart OBRACES Expr CBRACES
+			(Designator_expr) IDENT OBRACES DesignatorArrayStart Expr CBRACES
 			;
 
 Assignop ::= (Assignop) EQ;
